@@ -3,87 +3,150 @@
 <head>
   <meta charset="UTF-8" />
   <title>Halloween das Malvadas</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <style>
+    :root {
+      --gap: 16px;
+      --radius: 12px;
+      --max-preview: 520px; /* limite no desktop */
+    }
+
+    /* RESET BÁSICO */
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+
     body {
+      min-height: 100dvh;
       background: #111;
       color: #fff;
       font-family: Arial, sans-serif;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 20px;
-      padding: 30px;
+      gap: var(--gap);
+      padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
       text-align: center;
-      background-image: url(banner.png);
-      width: 100%;
+
+      /* BG da página */
+      background-image: url('banner.png');
       background-repeat: no-repeat;
       background-size: cover;
+      background-position: center;
+    }
+
+    /* Camada sutil pra legibilidade em cima do banner */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      pointer-events: none;
     }
 
     h1 {
-      font-size: 22px;
+      font-size: clamp(18px, 4.5vw, 26px);
       margin: 0;
+      z-index: 1; /* acima do overlay */
     }
 
+    .controls {
+      width: 100%;
+      max-width: 640px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--gap);
+      z-index: 1;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--gap);
+    }
+
+    /* Inputs e botões grandes no mobile */
+    select,
     input[type="file"],
-    button,
-    select {
+    button {
+      width: 100%;
       background: #333;
-      color: white;
-      padding: 10px 20px;
-      border-radius: 8px;
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 10px;
       border: none;
       cursor: pointer;
+      font-size: 16px;
     }
 
+    /* PREVIEW RESPONSIVO (quadrado, sem distorcer) */
     .container {
       position: relative;
-      width: 400px;
-      height: 400px;
+      width: min(92vw, var(--max-preview));
+      aspect-ratio: 1/1;              /* mantém quadrado sem travar altura */
       background: #222;
-      border-radius: 12px;
+      border-radius: var(--radius);
       overflow: hidden;
+      margin-inline: auto;
+      z-index: 1;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.35);
     }
 
     .container img {
       position: absolute;
-      top: 0;
-      left: 0;
+      inset: 0;
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: cover;              /* preview preenche (pode cortar), sem distorcer */
     }
 
     #overlay {
       pointer-events: none;
-      transition: opacity 0.3s ease;
+      transition: opacity 0.25s ease;
     }
 
-    small {
-      color: #aaa;
+    .hint {
+      color: #cfcfcf;
+      font-size: 13px;
+      opacity: .9;
+      z-index: 1;
+    }
+
+    /* DESKTOP: coloca select e upload lado a lado */
+    @media (min-width: 768px) {
+      .row {
+        grid-template-columns: 1fr 1fr;
+      }
+      select, input[type="file"], button {
+        font-size: 15px;
+      }
+      .container {
+        width: min(80vw, var(--max-preview));
+      }
     }
   </style>
 </head>
 <body>
   <h1>Escolha a moldura e envie sua foto 💫</h1>
 
-  <div>
-    <select id="molduraSelect">
-      <option value="moldura-simples.png">🩶 Simples</option>
-      <option value="moldura-evento.png">💜 Moldura do evento</option>
-      <option value="moldura-especial.png">💖 Especial</option>
-    </select>
+  <div class="controls">
+    <div class="row">
+      <select id="molduraSelect" aria-label="Selecionar moldura">
+        <option value="moldura-simples.png">Simples</option>
+        <option value="moldura-evento.png">Moldura do evento</option>
+        <option value="moldura-especial.png">Especial</option>
+      </select>
+
+      <input type="file" id="filePhoto" accept="image/*" aria-label="Enviar foto" />
+    </div>
+
+    <div class="container" id="preview">
+      <img id="userImage" alt="sua imagem" />
+      <img id="overlay" src="moldura-simples.png" alt="moldura selecionada" />
+    </div>
+
+    <button id="btnDownload">Baixar imagem final</button>
+    <div class="hint">Coloque <code>moldura-simples.png</code>, <code>moldura-evento.png</code> e <code>moldura-especial.png</code> na mesma pasta do arquivo.</div>
   </div>
-
-  <input type="file" id="filePhoto" accept="image/*" />
-
-  <div class="container" id="preview">
-    <img id="userImage" alt="sua imagem" />
-    <img id="overlay" src="moldura-simples.png" alt="moldura" />
-  </div>
-
-  <button id="btnDownload">Baixar imagem final</button>
 
   <script>
     const userImg = document.getElementById('userImage');
@@ -97,6 +160,7 @@
       overlayImg.src = molduraSelect.value;
     });
 
+    // carrega a foto no preview (sem distorcer; object-fit: cover)
     filePhoto.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (file) {
@@ -123,6 +187,7 @@
         await waitLoad(userImg);
         await waitLoad(overlayImg);
 
+        // usa o tamanho real da moldura quando disponível; senão, cai num 1080x1080
         const width = overlayImg.naturalWidth || 1080;
         const height = overlayImg.naturalHeight || 1080;
 
@@ -131,7 +196,7 @@
         canvas.height = height;
         const ctx = canvas.getContext('2d');
 
-        // mantém proporção sem distorcer
+        // mantém proporção da foto no export (cover)
         const imgW = userImg.naturalWidth;
         const imgH = userImg.naturalHeight;
         const scale = Math.max(width / imgW, height / imgH);
@@ -140,16 +205,18 @@
         const dx = (width - drawW) / 2;
         const dy = (height - drawH) / 2;
 
+        // desenha foto e moldura
         ctx.drawImage(userImg, dx, dy, drawW, drawH);
         ctx.drawImage(overlayImg, 0, 0, width, height);
 
+        // baixa
         const a = document.createElement('a');
         a.download = 'foto-com-' + molduraSelect.selectedOptions[0].text.trim() + '.png';
         a.href = canvas.toDataURL('image/png');
         a.click();
       } catch (err) {
         console.error(err);
-        alert('Não foi possível gerar a imagem. Verifique se os arquivos de moldura estão na mesma pasta.');
+        alert('Não foi possível gerar a imagem. Confira se as molduras estão na mesma pasta.');
       }
     });
   </script>
