@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Halloween das Malvadas</title>
+  <style>
+    body {
+      background: #111;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 30px;
+      text-align: center;
+      background-image: url(banner.png);
+      width: 100%;
+      background-repeat: no-repeat;
+      background-size: cover;
+    }
+
+    h1 {
+      font-size: 22px;
+      margin: 0;
+    }
+
+    input[type="file"],
+    button,
+    select {
+      background: #333;
+      color: white;
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+    }
+
+    .container {
+      position: relative;
+      width: 400px;
+      height: 400px;
+      background: #222;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .container img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    #overlay {
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    small {
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+  <h1>Escolha a moldura e envie sua foto 💫</h1>
+
+  <div>
+    <select id="molduraSelect">
+      <option value="moldura-simples.png">🩶 Simples</option>
+      <option value="moldura-evento.png">💜 Moldura do evento</option>
+      <option value="moldura-especial.png">💖 Especial</option>
+    </select>
+  </div>
+
+  <input type="file" id="filePhoto" accept="image/*" />
+
+  <div class="container" id="preview">
+    <img id="userImage" alt="sua imagem" />
+    <img id="overlay" src="moldura-simples.png" alt="moldura" />
+  </div>
+
+  <button id="btnDownload">Baixar imagem final</button>
+
+  <script>
+    const userImg = document.getElementById('userImage');
+    const overlayImg = document.getElementById('overlay');
+    const filePhoto = document.getElementById('filePhoto');
+    const molduraSelect = document.getElementById('molduraSelect');
+    const btnDownload = document.getElementById('btnDownload');
+
+    // troca a moldura no preview
+    molduraSelect.addEventListener('change', () => {
+      overlayImg.src = molduraSelect.value;
+    });
+
+    filePhoto.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        userImg.src = URL.createObjectURL(file);
+      }
+    });
+
+    function waitLoad(img) {
+      return new Promise((resolve, reject) => {
+        if (!img || !img.src) return reject(new Error('Imagem não definida'));
+        if (img.complete && img.naturalWidth) return resolve();
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('Erro ao carregar imagem: ' + img.src));
+      });
+    }
+
+    btnDownload.addEventListener('click', async () => {
+      if (!userImg.src) {
+        alert('Envie uma foto primeiro.');
+        return;
+      }
+
+      try {
+        await waitLoad(userImg);
+        await waitLoad(overlayImg);
+
+        const width = overlayImg.naturalWidth || 1080;
+        const height = overlayImg.naturalHeight || 1080;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+
+        // mantém proporção sem distorcer
+        const imgW = userImg.naturalWidth;
+        const imgH = userImg.naturalHeight;
+        const scale = Math.max(width / imgW, height / imgH);
+        const drawW = imgW * scale;
+        const drawH = imgH * scale;
+        const dx = (width - drawW) / 2;
+        const dy = (height - drawH) / 2;
+
+        ctx.drawImage(userImg, dx, dy, drawW, drawH);
+        ctx.drawImage(overlayImg, 0, 0, width, height);
+
+        const a = document.createElement('a');
+        a.download = 'foto-com-' + molduraSelect.selectedOptions[0].text.trim() + '.png';
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      } catch (err) {
+        console.error(err);
+        alert('Não foi possível gerar a imagem. Verifique se os arquivos de moldura estão na mesma pasta.');
+      }
+    });
+  </script>
+</body>
+</html>
